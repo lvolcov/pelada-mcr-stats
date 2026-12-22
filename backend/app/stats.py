@@ -1016,16 +1016,14 @@ def retrospective(ds: Dataset) -> dict:
             )
         )
 
-    # Joke slide: gringo com mais gols (always Andrew — only non-Brazilian)
-    andrew = by_name.get("andrew")
+    # Joke slide: melhor gringo (always Andrew — only non-Brazilian), no stat attached.
     slides.append(
         slide(
             "gringo",
             "joke",
             "🌍",
-            "Gringo com mais gols",
-            unit="gols",
-            items=[{"player": "andrew", "name": "Andrew", "value": andrew["goals"] if andrew else 0}],
+            "Melhor gringo",
+            items=[{"player": "andrew", "name": "Andrew"}],
         )
     )
 

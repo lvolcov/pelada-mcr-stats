@@ -244,10 +244,14 @@ function Winner({ item, unit }) {
         <span className="absolute -right-1 -top-1 text-3xl drop-shadow">🥇</span>
       </div>
       <p className="mt-4 text-center font-display text-2xl font-extrabold text-white">{playerLabel(item)}</p>
-      <p className="mt-1 font-display text-6xl font-black tabular-nums text-white drop-shadow-lg">
-        <CountUp value={item.value} decimals={Number.isInteger(item.value) ? 0 : 1} />
-      </p>
-      {unit && <p className="mt-1 text-sm font-medium uppercase tracking-wide text-white/70">{unit}</p>}
+      {item.value != null && (
+        <>
+          <p className="mt-1 font-display text-6xl font-black tabular-nums text-white drop-shadow-lg">
+            <CountUp value={item.value} decimals={Number.isInteger(item.value) ? 0 : 1} />
+          </p>
+          {unit && <p className="mt-1 text-sm font-medium uppercase tracking-wide text-white/70">{unit}</p>}
+        </>
+      )}
       {item.sub && <p className="mt-1 text-xs font-semibold text-white/60">{item.sub}</p>}
     </div>
   );
