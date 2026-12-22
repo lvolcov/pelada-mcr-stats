@@ -49,10 +49,8 @@ def test_winrate_eligibility(dataset):
     assert wr["total_sessions"] == 18  # mixed day excluded
     assert wr["min_games"] == 7  # ceil(18 * 0.35)
     assert all(p["games"] >= wr["min_games"] for p in wr["ranking"])
-    # Ranking order follows the games-weighted adjusted rate, not the raw one
-    # (a hot run in few games shouldn't outrank a much bigger steady sample).
-    adj = [p["aproveitamento_adj_pct"] for p in wr["ranking"]]
-    assert adj == sorted(adj, reverse=True)
+    pcts = [p["aproveitamento_pct"] for p in wr["ranking"]]
+    assert pcts == sorted(pcts, reverse=True)
 
 
 def test_aproveitamento_formula(dataset):

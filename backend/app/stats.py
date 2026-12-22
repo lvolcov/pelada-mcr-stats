@@ -26,17 +26,14 @@ RATE_MIN_GAMES = 6
 # ranking. Lowered from 0.60 so regular-but-not-weekly players (e.g. someone
 # at ~40% attendance) still show up instead of being cut out entirely.
 WINRATE_ELIGIBILITY = 0.35
-# "Phantom" average games blended into each player's aproveitamento for
-# ranking purposes, so a hot run right at the eligibility line doesn't
-# outrank a much larger, steadier sample. Raw aproveitamento_pct is still
-# shown as-is; this only drives sort order (aproveitamento_adj_pct).
-APROVEITAMENTO_K = 16
 # Window size for the "recent form" strip.
 FORM_WINDOW = 5
 # Synergy "lab": shrinkage strength (phantom .500 games pulling small samples
 # toward 50%) and the default minimum shared games shown in the dashboard.
 SYNERGY_K = 6
 SYNERGY_MIN_GAMES = 4
+# Season the retrospective recap covers.
+RETRO_YEAR = 2026
 
 
 def display_name(name: str) -> str:
@@ -202,24 +199,8 @@ def winrate(ds: Dataset) -> dict:
     sessions = _sessions(ds)
     min_games = math.ceil(len(sessions) * WINRATE_ELIGIBILITY)
     eligible = [p for p in _player_totals(ds) if p["games"] >= min_games]
-
-    # Shrink each player's rate toward the eligible pool's average, weighted by
-    # how many games they've played (APROVEITAMENTO_K "phantom" average games).
-    # Without this, someone right at the min_games line who got a hot run
-    # outranks someone with a much bigger, more trustworthy sample at a solid
-    # (but slightly lower) raw rate. Same idea as the synergy page's adj_pct.
-    league_games = sum(p["games"] for p in eligible)
-    league_pts = sum(3 * p["wins"] + p["draws"] for p in eligible)
-    league_avg = league_pts / (3 * league_games) if league_games else 0.0
-    for p in eligible:
-        pts = 3 * p["wins"] + p["draws"]
-        p["aproveitamento_adj_pct"] = round(
-            100 * (pts + APROVEITAMENTO_K * league_avg * 3) / (3 * (p["games"] + APROVEITAMENTO_K)),
-            1,
-        )
-
     eligible.sort(
-        key=lambda p: (p["aproveitamento_adj_pct"], p["wins"], -p["losses"]),
+        key=lambda p: (p["aproveitamento_pct"], p["wins"], -p["losses"]),
         reverse=True,
     )
     for i, p in enumerate(eligible, 1):
@@ -678,3 +659,342 @@ def synergy(ds: Dataset) -> dict:
         "pairs": pairs,
         "trios": trios,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Retrospective — Instagram/Spotify-Wrapped-style season recap, one slide per
+# highlight. Every slide shares a shape so the frontend can render generically:
+#   kind: "cover" | "top3" | "tied" | "duo" | "match" | "joke" | "outro"
+#   items: the player(s)/match(es) this slide is about, winner first
+# Minimum sample sizes reuse the thresholds from the rest of the dashboards
+# (RATE_MIN_GAMES, WINRATE_ELIGIBILITY) so the recap stays consistent with
+# what's shown elsewhere on the site.
+# --------------------------------------------------------------------------- #
+
+RETRO_DUO_MIN_GAMES = 6  # minimum shared games on the same side to count a duo
+
+
+def _max_streak_by_player(ds: Dataset, letter: str) -> dict[str, int]:
+    """Longest run of consecutive `letter` results (W or L) in each player's
+    own chronological sequence of *played* regular games. Absences between
+    games the player did attend don't break the streak; a different result
+    (win/loss/draw) does."""
+    by_player = _rows_by_player(ds)
+    out: dict[str, int] = {}
+    for name, rows in by_player.items():
+        reg = sorted(_regular(rows), key=lambda r: r.date)
+        best = cur = 0
+        for r in reg:
+            if _result_letter(r) == letter:
+                cur += 1
+                best = max(best, cur)
+            else:
+                cur = 0
+        if best:
+            out[name] = best
+    return out
+
+
+def _hattricks_by_player(ds: Dataset) -> dict[str, int]:
+    """Number of regular games with 3+ goals, per player."""
+    by_player = _rows_by_player(ds)
+    out: dict[str, int] = {}
+    for name, rows in by_player.items():
+        c = sum(1 for r in _regular(rows) if r.goals >= 3)
+        if c:
+            out[name] = c
+    return out
+
+
+def _tied_leaders(counts: dict[str, int]) -> tuple[int, list[str]]:
+    """The max value in `counts` and every player tied at it (sorted by name
+    for a stable order)."""
+    if not counts:
+        return 0, []
+    best = max(counts.values())
+    return best, sorted([n for n, v in counts.items() if v == best])
+
+
+def retrospective(ds: Dataset) -> dict:
+    totals = _player_totals(ds)
+    by_name = {p["player"]: p for p in totals}
+
+    def top3(key: str, min_value: int = 1) -> list[dict]:
+        rows = [p for p in totals if p[key] >= min_value]
+        rows.sort(key=lambda p: p[key], reverse=True)
+        return [{"player": p["player"], "name": p["name"], "value": p[key]} for p in rows[:3]]
+
+    def slide(key, kind, icon, title, **extra) -> dict:
+        return {"key": key, "kind": kind, "icon": icon, "title": title, **extra}
+
+    slides: list[dict] = [
+        slide("cover", "cover", "🎉", f"Retrospectiva {RETRO_YEAR}", subtitle="Pelada MCR · Manchester 🇧🇷"),
+        slide("goals", "top3", "🥅", "Artilheiro do ano", unit="gols", items=top3("goals")),
+        slide("assists", "top3", "🎁", "Maior garçom", unit="assistências", items=top3("assists")),
+    ]
+
+    # Attendance (mais assíduo)
+    att = attendance(ds)
+    att_top = sorted(att["players"], key=lambda p: -p["attendance_pct"])[:3]
+    slides.append(
+        slide(
+            "attendance",
+            "top3",
+            "✅",
+            "Mais assíduo",
+            unit="% de presença",
+            items=[
+                {"player": p["player"], "name": p["name"], "value": p["attendance_pct"]}
+                for p in att_top
+            ],
+        )
+    )
+
+    # Aproveitamento (melhor), same ranking as the page (raw rate).
+    wr = winrate(ds)
+    aprov_best = wr["ranking"][:3]
+    slides.append(
+        slide(
+            "aprov_best",
+            "top3",
+            "🏆",
+            "Melhor aproveitamento",
+            unit="%",
+            items=[
+                {"player": p["player"], "name": p["name"], "value": p["aproveitamento_pct"]}
+                for p in aprov_best
+            ],
+            note=f"Só jogadores presentes em pelo menos {wr['eligibility_pct']}% das rodadas ({wr['min_games']} de {wr['total_sessions']}).",
+        )
+    )
+
+    # Longest win streak (tied)
+    win_streak_best, win_streak_names = _tied_leaders(_max_streak_by_player(ds, "W"))
+    slides.append(
+        slide(
+            "win_streak",
+            "tied",
+            "🔥",
+            "Maior sequência de vitórias",
+            unit="vitórias seguidas",
+            value=win_streak_best,
+            items=[{"player": n, "name": display_name(n)} for n in win_streak_names],
+        )
+    )
+
+    # MVP (mais vezes estrela do jogo)
+    mv = mvp(ds)
+    mvp_top = [p for p in mv["season"] if p["mvp_count"] > 0][:3]
+    slides.append(
+        slide(
+            "mvp",
+            "top3",
+            "⭐",
+            "Mais vezes estrela do jogo",
+            unit="vezes",
+            items=[
+                {"player": p["player"], "name": p["name"], "value": p["mvp_count"]}
+                for p in mvp_top
+            ],
+        )
+    )
+
+    # Best duo
+    syn = synergy(ds)
+    duo_pool = sorted(
+        (p for p in syn["pairs"] if p["games"] >= RETRO_DUO_MIN_GAMES),
+        key=lambda p: (p["adj_pct"], p["games"]),
+        reverse=True,
+    )
+    duo_note = f"Mínimo de {RETRO_DUO_MIN_GAMES} jogos juntos do mesmo lado."
+    if duo_pool:
+        best_duo = duo_pool[0]
+        slides.append(
+            slide(
+                "duo_best",
+                "duo",
+                "🤝",
+                "Dupla mais afinada",
+                items=best_duo["players"],
+                value=best_duo["win_pct"],
+                games=best_duo["games"],
+                note=duo_note,
+            )
+        )
+
+    # Most games played
+    slides.append(slide("games", "top3", "🦵", "Mais jogos no ano", unit="jogos", items=top3("games")))
+
+    # G+A per game ("maiores participações por jogo")
+    gar = ga_rate(ds)
+    slides.append(
+        slide(
+            "ga_rate",
+            "top3",
+            "🎯",
+            "Maiores participações por jogo",
+            unit="G+A por jogo",
+            items=[
+                {"player": p["player"], "name": p["name"], "value": p["ga_per_game"]}
+                for p in gar["ranking"][:3]
+            ],
+            note=f"Mínimo de {gar['min_games']} jogos na temporada.",
+        )
+    )
+
+    # Worst aproveitamento
+    aprov_worst = sorted(wr["ranking"], key=lambda p: p["aproveitamento_pct"])[:3]
+    slides.append(
+        slide(
+            "aprov_worst",
+            "top3",
+            "💀",
+            "Pior aproveitamento",
+            unit="%",
+            items=[
+                {"player": p["player"], "name": p["name"], "value": p["aproveitamento_pct"]}
+                for p in aprov_worst
+            ],
+            note=f"Mesmo corte do melhor aproveitamento (mín. {wr['eligibility_pct']}%).",
+        )
+    )
+
+    # Most wins in total (raw)
+    slides.append(
+        slide(
+            "wins_total",
+            "top3",
+            "✌️",
+            "Quem mais venceu no total",
+            unit="vitórias",
+            items=top3("wins"),
+            note="Contagem bruta — quem joga mais tende a liderar aqui também.",
+        )
+    )
+
+    # Longest losing streak (tied)
+    loss_streak_worst, loss_streak_names = _tied_leaders(_max_streak_by_player(ds, "L"))
+    slides.append(
+        slide(
+            "loss_streak",
+            "tied",
+            "🥶",
+            "Maior sequência de derrotas",
+            unit="derrotas seguidas",
+            value=loss_streak_worst,
+            items=[{"player": n, "name": display_name(n)} for n in loss_streak_names],
+            note="Conta só os jogos que a pessoa realmente jogou, ignorando faltas no meio da sequência.",
+        )
+    )
+
+    # Hat-tricks
+    hat = _hattricks_by_player(ds)
+    hat_top = sorted(hat.items(), key=lambda kv: -kv[1])[:3]
+    slides.append(
+        slide(
+            "hattricks",
+            "top3",
+            "🎩",
+            "Mais hat-tricks",
+            unit="jogos com 3+ gols",
+            items=[{"player": n, "name": display_name(n), "value": c} for n, c in hat_top],
+        )
+    )
+
+    # Worst duo
+    if duo_pool:
+        worst_duo = duo_pool[-1]
+        slides.append(
+            slide(
+                "duo_worst",
+                "duo",
+                "💔",
+                "Dupla que não colou",
+                items=worst_duo["players"],
+                value=worst_duo["win_pct"],
+                games=worst_duo["games"],
+                note=duo_note,
+            )
+        )
+
+    # Joke slide: gringo com mais gols (always Andrew — only non-Brazilian)
+    andrew = by_name.get("andrew")
+    slides.append(
+        slide(
+            "gringo",
+            "joke",
+            "🌍",
+            "Gringo com mais gols",
+            unit="gols",
+            items=[{"player": "andrew", "name": "Andrew", "value": andrew["goals"] if andrew else 0}],
+            note="Único não-brasileiro do grupo — e a gente gosta bastante dele 🥹",
+        )
+    )
+
+    # Most losses in total (raw)
+    slides.append(
+        slide(
+            "losses_total",
+            "top3",
+            "😩",
+            "Quem mais perdeu no total",
+            unit="derrotas",
+            items=top3("losses"),
+            note="Também é contagem bruta, mesma lógica das vitórias.",
+        )
+    )
+
+    # Match-level: biggest blowout / tightest game (regular matches only).
+    # Ties on margin are broken by total goals (the livelier game wins), then
+    # by most recent — so each slide picks exactly one match, not a list.
+    def _margin(score: str) -> int | None:
+        if "x" not in score:
+            return None
+        try:
+            a, b = (int(p.strip()) for p in score.split("x"))
+            return abs(a - b)
+        except ValueError:
+            return None
+
+    regular_matches = [m for m in matches(ds) if not m["mixed"]]
+    with_margin = [(m, _margin(m["score"])) for m in regular_matches]
+    with_margin = [(m, mg) for m, mg in with_margin if mg is not None]
+
+    def _pick(candidates, margin_key):
+        if not candidates:
+            return None
+        return max(
+            candidates,
+            key=lambda t: (margin_key(t[1]), t[0]["match_goals"] or 0, t[0]["date"]),
+        )[0]
+
+    blowout = _pick(with_margin, lambda mg: mg)
+    if blowout:
+        slides.append(
+            slide(
+                "blowout",
+                "match",
+                "💥",
+                "Goleada do ano",
+                value=_margin(blowout["score"]),
+                unit="gols de diferença",
+                items=[{"date": blowout["date"], "score": blowout["score"]}],
+            )
+        )
+    tight = _pick([(m, mg) for m, mg in with_margin if mg > 0], lambda mg: -mg)
+    if tight:
+        slides.append(
+            slide(
+                "tight",
+                "match",
+                "🎲",
+                "Jogo mais disputado",
+                value=_margin(tight["score"]),
+                unit="gol de diferença",
+                items=[{"date": tight["date"], "score": tight["score"]}],
+            )
+        )
+
+    slides.append(slide("outro", "outro", "⚽", "Até 2027!", subtitle="Valeu por mais um ano de pelada 🇧🇷"))
+
+    return {"year": RETRO_YEAR, "slides": slides}
