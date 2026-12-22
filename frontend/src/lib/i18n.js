@@ -19,6 +19,7 @@ export const dict = {
       attendance: "Presença",
       players: "Jogadores",
       datalab: "Laboratório de Dados",
+      retrospective: "Retrospectiva 2026",
     },
     common: {
       loading: "Carregando…",
@@ -209,6 +210,7 @@ export const dict = {
       attendance: "Attendance",
       players: "Players",
       datalab: "Data Lab",
+      retrospective: "2026 Recap",
     },
     common: {
       loading: "Loading…",

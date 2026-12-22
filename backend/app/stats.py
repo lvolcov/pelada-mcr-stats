@@ -673,6 +673,18 @@ def synergy(ds: Dataset) -> dict:
 
 RETRO_DUO_MIN_GAMES = 6  # minimum shared games on the same side to count a duo
 
+# Real parent/child pairs in the group — not derivable from any stat, so it's
+# a fixed list rather than something computed from match data.
+RETRO_FAMILIES = [
+    {"parent": "luciano", "child": "miguel miranda"},
+    {"parent": "junior", "child": "henry"},
+    {"parent": "douglas", "child": "davi"},
+]
+
+# Who spent a chunk of the season injured — not in the data either, known
+# only from the group itself.
+RETRO_INJURED = ["jonathan", "thiago", "carlao"]
+
 
 def _max_streak_by_player(ds: Dataset, letter: str) -> dict[str, int]:
     """Longest run of consecutive `letter` results (W or L) in each player's
@@ -733,7 +745,11 @@ def retrospective(ds: Dataset) -> dict:
         slide("assists", "top3", "🎁", "Maior garçom", unit="assistências", items=top3("assists")),
     ]
 
-    # Attendance (mais assíduo)
+    # Attendance + total games, merged into one slide (ranking by attendance_pct
+    # is mathematically the same order as ranking by raw games, since every
+    # player is divided by the same total_sessions — so showing both numbers
+    # on one card instead of two near-identical slides is a true merge, not a
+    # simplification that drops information).
     att = attendance(ds)
     att_top = sorted(att["players"], key=lambda p: -p["attendance_pct"])[:3]
     slides.append(
@@ -741,10 +757,15 @@ def retrospective(ds: Dataset) -> dict:
             "attendance",
             "top3",
             "✅",
-            "Mais assíduo",
-            unit="% de presença",
+            "Mais presente",
+            unit="jogos",
             items=[
-                {"player": p["player"], "name": p["name"], "value": p["attendance_pct"]}
+                {
+                    "player": p["player"],
+                    "name": p["name"],
+                    "value": p["attended"],
+                    "sub": f"{p['attendance_pct']}% de presença",
+                }
                 for p in att_top
             ],
         )
@@ -822,9 +843,6 @@ def retrospective(ds: Dataset) -> dict:
             )
         )
 
-    # Most games played
-    slides.append(slide("games", "top3", "🦵", "Mais jogos no ano", unit="jogos", items=top3("games")))
-
     # G+A per game ("maiores participações por jogo")
     gar = ga_rate(ds)
     slides.append(
@@ -859,18 +877,49 @@ def retrospective(ds: Dataset) -> dict:
         )
     )
 
-    # Most wins in total (raw)
-    slides.append(
-        slide(
-            "wins_total",
-            "top3",
-            "✌️",
-            "Quem mais venceu no total",
-            unit="vitórias",
-            items=top3("wins"),
-            note="Contagem bruta — quem joga mais tende a liderar aqui também.",
+    # Most wins / most losses in total (raw counts). When the same player
+    # tops both — which happens whenever one person just plays way more than
+    # everyone else — merge them into a single "plays so much they lead both"
+    # card instead of two near-duplicate top3 slides about the same person.
+    wins_top = top3("wins")
+    losses_top = top3("losses")
+    if wins_top and losses_top and wins_top[0]["player"] == losses_top[0]["player"]:
+        leader = by_name[wins_top[0]["player"]]
+        slides.append(
+            slide(
+                "wins_losses_combo",
+                "combo",
+                "🏃",
+                "Quem mais jogou, mais viveu",
+                items=[{"player": leader["player"], "name": leader["name"]}],
+                stat_a={"label": "vitórias", "value": leader["wins"]},
+                stat_b={"label": "derrotas", "value": leader["losses"]},
+                note=f"{leader['games']} jogos na temporada — ninguém jogou mais.",
+            )
         )
-    )
+    else:
+        slides.append(
+            slide(
+                "wins_total",
+                "top3",
+                "✌️",
+                "Quem mais venceu no total",
+                unit="vitórias",
+                items=wins_top,
+                note="Contagem bruta — quem joga mais tende a liderar aqui também.",
+            )
+        )
+        slides.append(
+            slide(
+                "losses_total",
+                "top3",
+                "😩",
+                "Quem mais perdeu no total",
+                unit="derrotas",
+                items=losses_top,
+                note="Também é contagem bruta, mesma lógica das vitórias.",
+            )
+        )
 
     # Longest losing streak (tied)
     loss_streak_worst, loss_streak_names = _tied_leaders(_max_streak_by_player(ds, "L"))
@@ -917,6 +966,56 @@ def retrospective(ds: Dataset) -> dict:
             )
         )
 
+    # Pais e filhos na pelada — a fixed, known list of real parent/child pairs,
+    # not something derived from the stats. The number shown is sessions
+    # attended together (not "same side" like the duo slides — a parent and
+    # kid showing up on opposite teams still counts as showing up together).
+    present_dates = {name: {r.date for r in rows if not r.mixed} for name, rows in _rows_by_player(ds).items()}
+    family_pairs = [
+        {
+            "parent": by_name[fam["parent"]],
+            "child": by_name[fam["child"]],
+            "games_together": len(present_dates.get(fam["parent"], set()) & present_dates.get(fam["child"], set())),
+            "goals_total": by_name[fam["parent"]]["goals"] + by_name[fam["child"]]["goals"],
+            "assists_total": by_name[fam["parent"]]["assists"] + by_name[fam["child"]]["assists"],
+        }
+        for fam in RETRO_FAMILIES
+        if fam["parent"] in by_name and fam["child"] in by_name
+    ]
+    if family_pairs:
+        slides.append(
+            slide(
+                "family",
+                "family",
+                "👨‍👦",
+                "Pai e filho na pelada",
+                items=[
+                    {
+                        "parent": {"player": pair["parent"]["player"], "name": pair["parent"]["name"]},
+                        "child": {"player": pair["child"]["player"], "name": pair["child"]["name"]},
+                        "games_together": pair["games_together"],
+                        "goals_total": pair["goals_total"],
+                        "assists_total": pair["assists_total"],
+                    }
+                    for pair in family_pairs
+                ],
+            )
+        )
+
+    # Most injured of the year — a fixed, known list, not derived from stats.
+    injured_items = [by_name[p] for p in RETRO_INJURED if p in by_name]
+    if injured_items:
+        slides.append(
+            slide(
+                "injuries",
+                "roster",
+                "🤕",
+                "Mais contundidos do ano",
+                items=[{"player": p["player"], "name": p["name"]} for p in injured_items],
+                note="Mais tempo de maca do que de gramado esse ano 🩹",
+            )
+        )
+
     # Joke slide: gringo com mais gols (always Andrew — only non-Brazilian)
     andrew = by_name.get("andrew")
     slides.append(
@@ -927,20 +1026,6 @@ def retrospective(ds: Dataset) -> dict:
             "Gringo com mais gols",
             unit="gols",
             items=[{"player": "andrew", "name": "Andrew", "value": andrew["goals"] if andrew else 0}],
-            note="Único não-brasileiro do grupo — e a gente gosta bastante dele 🥹",
-        )
-    )
-
-    # Most losses in total (raw)
-    slides.append(
-        slide(
-            "losses_total",
-            "top3",
-            "😩",
-            "Quem mais perdeu no total",
-            unit="derrotas",
-            items=top3("losses"),
-            note="Também é contagem bruta, mesma lógica das vitórias.",
         )
     )
 
@@ -956,6 +1041,12 @@ def retrospective(ds: Dataset) -> dict:
         except ValueError:
             return None
 
+    def _stats_complete(m: dict) -> bool:
+        """True when every goal in the score line is attributed to a player.
+        Some days (e.g. a scrappy, under-attended session) never got fully
+        logged — those are real games, but a bad pick for a highlight slide."""
+        return sum(p["goals"] for p in m["players"]) == (m["match_goals"] or 0)
+
     regular_matches = [m for m in matches(ds) if not m["mixed"]]
     with_margin = [(m, _margin(m["score"])) for m in regular_matches]
     with_margin = [(m, mg) for m, mg in with_margin if mg is not None]
@@ -963,10 +1054,30 @@ def retrospective(ds: Dataset) -> dict:
     def _pick(candidates, margin_key):
         if not candidates:
             return None
+        # The margin decides first (that's the actual record to report).
+        # Ties on margin are broken by fully-attributed goals first (so a
+        # blowout with half its goals unaccounted for doesn't beat a
+        # properly recorded one), then total goals, then most recent.
         return max(
             candidates,
-            key=lambda t: (margin_key(t[1]), t[0]["match_goals"] or 0, t[0]["date"]),
+            key=lambda t: (
+                margin_key(t[1]),
+                _stats_complete(t[0]),
+                t[0]["match_goals"] or 0,
+                t[0]["date"],
+            ),
         )[0]
+
+    def _match_item(m: dict) -> dict:
+        return {
+            "date": m["date"],
+            "score": m["score"],
+            "players": m["player_count"],
+            "top_scorers": [
+                {"player": p["player"], "name": p["name"], "goals": p["goals"]}
+                for p in m["top_scorers"]
+            ],
+        }
 
     blowout = _pick(with_margin, lambda mg: mg)
     if blowout:
@@ -978,7 +1089,7 @@ def retrospective(ds: Dataset) -> dict:
                 "Goleada do ano",
                 value=_margin(blowout["score"]),
                 unit="gols de diferença",
-                items=[{"date": blowout["date"], "score": blowout["score"]}],
+                items=[_match_item(blowout)],
             )
         )
     tight = _pick([(m, mg) for m, mg in with_margin if mg > 0], lambda mg: -mg)
@@ -991,10 +1102,23 @@ def retrospective(ds: Dataset) -> dict:
                 "Jogo mais disputado",
                 value=_margin(tight["score"]),
                 unit="gol de diferença",
-                items=[{"date": tight["date"], "score": tight["score"]}],
+                items=[_match_item(tight)],
             )
         )
 
-    slides.append(slide("outro", "outro", "⚽", "Até 2027!", subtitle="Valeu por mais um ano de pelada 🇧🇷"))
+    # Every regular session date, for the closing slide's scattered photo
+    # collage (the frontend tries <date>.jpg for each and skips any that
+    # don't exist, same graceful fallback as the match page).
+    photo_dates = [d.isoformat() for d in _sessions(ds)]
+    slides.append(
+        slide(
+            "outro",
+            "outro",
+            "⚽",
+            "Até 2027!",
+            subtitle="Valeu por mais um ano de pelada 🇧🇷",
+            photo_dates=photo_dates,
+        )
+    )
 
     return {"year": RETRO_YEAR, "slides": slides}

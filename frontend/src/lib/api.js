@@ -39,6 +39,7 @@ export const api = {
   mvp: () => get("/mvp"),
   attendance: () => get("/attendance"),
   synergy: () => get("/synergy"),
+  retrospective: () => get("/retrospective"),
   mensalistas: () => get("/mensalistas"),
   players: () => get("/players"),
   player: (name) => get(`/players/${encodeURIComponent(name)}`),

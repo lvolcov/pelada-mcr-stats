@@ -59,6 +59,7 @@ def main() -> None:
         "players": stats.players_index(ds),
         "mensalistas": stats.mensalistas_report(ds),
         "synergy": stats.synergy(ds),
+        "retrospective": stats.retrospective(ds),
     }
     for name, payload in endpoints.items():
         write_json(out / f"{name}.json", payload)

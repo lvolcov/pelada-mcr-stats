@@ -125,6 +125,11 @@ def get_synergy():
     return stats.synergy(_ds())
 
 
+@app.get("/api/retrospective")
+def get_retrospective():
+    return stats.retrospective(_ds())
+
+
 @app.get("/api/players")
 def get_players():
     return stats.players_index(_ds())
