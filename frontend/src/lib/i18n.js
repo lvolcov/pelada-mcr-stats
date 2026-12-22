@@ -103,9 +103,9 @@ export const dict = {
       toggleWorst: "Pior aproveitamento",
       aproveitamento: "Aproveitamento",
       aproveitamentoTooltip:
-        "Aproveitamento: vitória vale 3 pontos, empate vale 1, derrota vale 0 — somados e divididos pelo total possível (jogos × 3). O mesmo cálculo usado no futebol.",
+        "Aproveitamento: vitória vale 3 pontos, empate vale 1, derrota vale 0 — somados e divididos pelo total possível (jogos × 3). O mesmo cálculo usado no futebol. A ordem do ranking pondera pela quantidade de jogos, pra uma sequência boa em poucos jogos não passar na frente de uma amostra bem maior.",
       subtitle:
-        "Aproveitamento = (vitórias × 3 + empates) ÷ (jogos × 3), como no futebol. Apenas jogadores presentes em pelo menos {pct}% das rodadas ({min} de {total}).",
+        "Aproveitamento = (vitórias × 3 + empates) ÷ (jogos × 3), como no futebol — a ordem pondera pela quantidade de jogos. Apenas jogadores presentes em pelo menos {pct}% das rodadas ({min} de {total}).",
     },
     scoring: { title: "Artilharia por Jogo", subtitle: "Gols por jogo (mínimo de {min} jogos)." },
     ga: { title: "G+A por Jogo", subtitle: "Gols + assistências por jogo (mínimo de {min} jogos)." },
@@ -293,9 +293,9 @@ export const dict = {
       toggleWorst: "Worst performance",
       aproveitamento: "Performance",
       aproveitamentoTooltip:
-        "Performance rate: a win is worth 3 points, a draw 1, a loss 0 — summed and divided by the maximum possible (games × 3). Same calculation used in football league tables.",
+        "Performance rate: a win is worth 3 points, a draw 1, a loss 0 — summed and divided by the maximum possible (games × 3). Same calculation used in football league tables. Ranking order is weighted by games played, so a hot streak in few games doesn't outrank a much larger sample.",
       subtitle:
-        "Performance = (wins × 3 + draws) ÷ (games × 3), as in football. Only players present in at least {pct}% of sessions ({min} of {total}).",
+        "Performance = (wins × 3 + draws) ÷ (games × 3), as in football — order is weighted by games played. Only players present in at least {pct}% of sessions ({min} of {total}).",
     },
     scoring: { title: "Goals per Game", subtitle: "Goals per game (minimum {min} games)." },
     ga: { title: "G+A per Game", subtitle: "Goals + assists per game (minimum {min} games)." },

@@ -62,14 +62,16 @@ export default function WinRate() {
 
   const isWorst = mode === "worst";
 
-  // The API ranks by aproveitamento_pct best-first; for the "worst" view we
-  // re-sort the same eligible players the other way round and re-number for
-  // the podium.
+  // The API ranks by aproveitamento_adj_pct (games-weighted so a hot run at
+  // the eligibility line doesn't outrank a much bigger steady sample)
+  // best-first; for the "worst" view we re-sort the same eligible players
+  // the other way round and re-number for the podium. The raw
+  // aproveitamento_pct is still what's displayed in the table/podium.
   const ranking = isWorst
     ? [...data.ranking]
         .sort(
           (a, b) =>
-            a.aproveitamento_pct - b.aproveitamento_pct ||
+            a.aproveitamento_adj_pct - b.aproveitamento_adj_pct ||
             a.wins - b.wins ||
             b.losses - a.losses
         )
@@ -122,8 +124,8 @@ export default function WinRate() {
         key={mode}
         rows={ranking}
         columns={columns}
-        defaultSort="aproveitamento_pct"
-        defaultDir={isWorst ? "asc" : "desc"}
+        defaultSort="rank"
+        defaultDir="asc"
       />
     </div>
   );

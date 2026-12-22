@@ -21,11 +21,16 @@ from datetime import date
 from .parser import Dataset, MatchRow
 
 # Minimum games a player must have to appear in rate-based rankings.
-RATE_MIN_GAMES = 5
+RATE_MIN_GAMES = 6
 # Attendance threshold (fraction of total sessions) for the aproveitamento
 # ranking. Lowered from 0.60 so regular-but-not-weekly players (e.g. someone
 # at ~40% attendance) still show up instead of being cut out entirely.
 WINRATE_ELIGIBILITY = 0.35
+# "Phantom" average games blended into each player's aproveitamento for
+# ranking purposes, so a hot run right at the eligibility line doesn't
+# outrank a much larger, steadier sample. Raw aproveitamento_pct is still
+# shown as-is; this only drives sort order (aproveitamento_adj_pct).
+APROVEITAMENTO_K = 16
 # Window size for the "recent form" strip.
 FORM_WINDOW = 5
 # Synergy "lab": shrinkage strength (phantom .500 games pulling small samples
@@ -197,8 +202,25 @@ def winrate(ds: Dataset) -> dict:
     sessions = _sessions(ds)
     min_games = math.ceil(len(sessions) * WINRATE_ELIGIBILITY)
     eligible = [p for p in _player_totals(ds) if p["games"] >= min_games]
+
+    # Shrink each player's rate toward the eligible pool's average, weighted by
+    # how many games they've played (APROVEITAMENTO_K "phantom" average games).
+    # Without this, someone right at the min_games line who got a hot run
+    # outranks someone with a much bigger, more trustworthy sample at a solid
+    # (but slightly lower) raw rate. Same idea as the synergy page's adj_pct.
+    league_games = sum(p["games"] for p in eligible)
+    league_pts = sum(3 * p["wins"] + p["draws"] for p in eligible)
+    league_avg = league_pts / (3 * league_games) if league_games else 0.0
+    for p in eligible:
+        pts = 3 * p["wins"] + p["draws"]
+        p["aproveitamento_adj_pct"] = round(
+            100 * (pts + APROVEITAMENTO_K * league_avg * 3) / (3 * (p["games"] + APROVEITAMENTO_K)),
+            1,
+        )
+
     eligible.sort(
-        key=lambda p: (p["aproveitamento_pct"], p["wins"], -p["losses"]), reverse=True
+        key=lambda p: (p["aproveitamento_adj_pct"], p["wins"], -p["losses"]),
+        reverse=True,
     )
     for i, p in enumerate(eligible, 1):
         p["rank"] = i
