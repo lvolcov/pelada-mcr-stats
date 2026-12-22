@@ -30,8 +30,8 @@ function Podium({ top, statKey, accent }) {
 
 function Toggle({ mode, setMode, t }) {
   const opts = [
-    { key: "wins", label: t("winrate.toggleWins") },
-    { key: "losses", label: t("winrate.toggleLosses") },
+    { key: "best", label: t("winrate.toggleBest") },
+    { key: "worst", label: t("winrate.toggleWorst") },
   ];
   return (
     <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -55,42 +55,55 @@ function Toggle({ mode, setMode, t }) {
 export default function WinRate() {
   const { t } = useApp();
   const { data, error, loading, reload } = useApi(api.winrate);
-  const [mode, setMode] = useState("wins");
+  const [mode, setMode] = useState("best");
 
   if (loading) return <Loading />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  const isLosses = mode === "losses";
+  const isWorst = mode === "worst";
 
-  // The API ranks by win_pct; for the losses view we re-sort the same eligible
-  // players by loss_pct (most defeats first) and re-number for the podium.
-  const ranking = isLosses
+  // The API ranks by aproveitamento_pct best-first; for the "worst" view we
+  // re-sort the same eligible players the other way round and re-number for
+  // the podium.
+  const ranking = isWorst
     ? [...data.ranking]
         .sort(
-          (a, b) => b.loss_pct - a.loss_pct || b.losses - a.losses || a.wins - b.wins
+          (a, b) =>
+            a.aproveitamento_pct - b.aproveitamento_pct ||
+            a.wins - b.wins ||
+            b.losses - a.losses
         )
         .map((p, i) => ({ ...p, rank: i + 1 }))
     : data.ranking;
 
-  const pctCol = isLosses
-    ? { key: "loss_pct", label: t("common.lossPct"), render: (r) => `${r.loss_pct}%` }
-    : { key: "win_pct", label: t("common.winPct"), render: (r) => `${r.win_pct}%` };
+  const pctCol = {
+    key: "aproveitamento_pct",
+    label: t("winrate.aproveitamento"),
+    render: (r) => (
+      <span title={t("winrate.aproveitamentoTooltip")}>{r.aproveitamento_pct}%</span>
+    ),
+  };
 
   const columns = {
     playerLabel: t("common.player"),
     cols: [
       { key: "games", label: t("common.games"), align: "right", hideOnMobile: true },
-      { key: "wins", label: t("common.wins"), align: "right", hideOnMobile: isLosses },
-      { key: "losses", label: t("common.losses"), align: "right", hideOnMobile: !isLosses },
+      { key: "wins", label: t("common.wins"), align: "right" },
+      { key: "losses", label: t("common.losses"), align: "right" },
       { key: "draws", label: t("common.draws"), align: "right", hideOnMobile: true },
-      { ...pctCol, align: "right", highlight: true },
+      {
+        ...pctCol,
+        align: "right",
+        highlight: true,
+        headerTitle: t("winrate.aproveitamentoTooltip"),
+      },
     ],
   };
 
   return (
     <div>
       <PageHeader
-        title={isLosses ? t("winrate.titleLosses") : t("winrate.title")}
+        title={t("winrate.title")}
         subtitle={t("winrate.subtitle", {
           pct: data.eligibility_pct,
           min: data.min_games,
@@ -101,15 +114,16 @@ export default function WinRate() {
       {ranking.length >= 3 && (
         <Podium
           top={ranking.slice(0, 3)}
-          statKey={isLosses ? "loss_pct" : "win_pct"}
-          accent={isLosses ? "from-rose-400 to-rose-600" : "from-pitch-400 to-pitch-600"}
+          statKey="aproveitamento_pct"
+          accent={isWorst ? "from-rose-400 to-rose-600" : "from-pitch-400 to-pitch-600"}
         />
       )}
       <RankTable
         key={mode}
         rows={ranking}
         columns={columns}
-        defaultSort={isLosses ? "loss_pct" : "win_pct"}
+        defaultSort="aproveitamento_pct"
+        defaultDir={isWorst ? "asc" : "desc"}
       />
     </div>
   );

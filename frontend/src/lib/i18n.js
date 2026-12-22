@@ -9,7 +9,7 @@ export const dict = {
     nav: {
       home: "Início",
       leaderboard: "Placar Geral",
-      winrate: "Ranking de Vitórias",
+      winrate: "Ranking de Aproveitamento",
       scoring: "Artilharia por Jogo",
       ga: "G+A por Jogo",
       form: "Forma Recente",
@@ -98,12 +98,14 @@ export const dict = {
     },
     leaderboard: { title: "Placar Geral", subtitle: "Ranking geral de todos os jogadores." },
     winrate: {
-      title: "Ranking de Vitórias",
-      titleLosses: "Ranking de Derrotas",
-      toggleWins: "Vitórias",
-      toggleLosses: "Derrotas",
+      title: "Ranking de Aproveitamento",
+      toggleBest: "Melhor aproveitamento",
+      toggleWorst: "Pior aproveitamento",
+      aproveitamento: "Aproveitamento",
+      aproveitamentoTooltip:
+        "Aproveitamento: vitória vale 3 pontos, empate vale 1, derrota vale 0 — somados e divididos pelo total possível (jogos × 3). O mesmo cálculo usado no futebol.",
       subtitle:
-        "Apenas jogadores presentes em pelo menos {pct}% das rodadas ({min} de {total}).",
+        "Aproveitamento = (vitórias × 3 + empates) ÷ (jogos × 3), como no futebol. Apenas jogadores presentes em pelo menos {pct}% das rodadas ({min} de {total}).",
     },
     scoring: { title: "Artilharia por Jogo", subtitle: "Gols por jogo (mínimo de {min} jogos)." },
     ga: { title: "G+A por Jogo", subtitle: "Gols + assistências por jogo (mínimo de {min} jogos)." },
@@ -197,7 +199,7 @@ export const dict = {
     nav: {
       home: "Home",
       leaderboard: "Leaderboard",
-      winrate: "Win Rate",
+      winrate: "Performance Ranking",
       scoring: "Goals / Game",
       ga: "G+A / Game",
       form: "Recent Form",
@@ -286,12 +288,14 @@ export const dict = {
     },
     leaderboard: { title: "Leaderboard", subtitle: "Overall ranking of every player." },
     winrate: {
-      title: "Win Rate Ranking",
-      titleLosses: "Losses Ranking",
-      toggleWins: "Wins",
-      toggleLosses: "Losses",
+      title: "Performance Ranking",
+      toggleBest: "Best performance",
+      toggleWorst: "Worst performance",
+      aproveitamento: "Performance",
+      aproveitamentoTooltip:
+        "Performance rate: a win is worth 3 points, a draw 1, a loss 0 — summed and divided by the maximum possible (games × 3). Same calculation used in football league tables.",
       subtitle:
-        "Only players present in at least {pct}% of sessions ({min} of {total}).",
+        "Performance = (wins × 3 + draws) ÷ (games × 3), as in football. Only players present in at least {pct}% of sessions ({min} of {total}).",
     },
     scoring: { title: "Goals per Game", subtitle: "Goals per game (minimum {min} games)." },
     ga: { title: "G+A per Game", subtitle: "Goals + assists per game (minimum {min} games)." },

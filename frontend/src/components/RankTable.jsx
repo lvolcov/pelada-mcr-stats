@@ -14,9 +14,10 @@ function Caret({ active, dir }) {
   );
 }
 
-function SortHeader({ label, active, dir, align, onClick, className = "" }) {
+function SortHeader({ label, active, dir, align, onClick, className = "", title }) {
   return (
     <th
+      title={title}
       className={`select-none px-3 py-3 ${align === "left" ? "text-left" : "text-right"} ${
         active ? "text-pitch-600 dark:text-pitch-400" : ""
       } ${className}`}
@@ -27,6 +28,7 @@ function SortHeader({ label, active, dir, align, onClick, className = "" }) {
       >
         {align === "right" && <Caret active={active} dir={dir} />}
         {label}
+        {title && <span className="text-[10px] opacity-60">ⓘ</span>}
         {align !== "right" && <Caret active={active} dir={dir} />}
       </button>
     </th>
@@ -71,6 +73,7 @@ export default function RankTable({ rows, columns, defaultSort = "rank", default
                   active={sortKey === c.key}
                   dir={sortDir}
                   onClick={() => toggle(c.key)}
+                  title={c.headerTitle}
                 />
               ))}
             </tr>

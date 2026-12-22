@@ -47,10 +47,18 @@ def test_win_loss_draw_balance(dataset):
 def test_winrate_eligibility(dataset):
     wr = stats.winrate(dataset)
     assert wr["total_sessions"] == 18  # mixed day excluded
-    assert wr["min_games"] == 11  # ceil(18 * 0.6)
+    assert wr["min_games"] == 7  # ceil(18 * 0.35)
     assert all(p["games"] >= wr["min_games"] for p in wr["ranking"])
-    pcts = [p["win_pct"] for p in wr["ranking"]]
+    pcts = [p["aproveitamento_pct"] for p in wr["ranking"]]
     assert pcts == sorted(pcts, reverse=True)
+
+
+def test_aproveitamento_formula(dataset):
+    """Football points rate: win=3, draw=1, loss=0, over games * 3."""
+    totals = {p["player"]: p for p in stats._player_totals(dataset)}
+    junior = totals["junior"]
+    expected = round(100 * (3 * junior["wins"] + junior["draws"]) / (3 * junior["games"]), 1)
+    assert junior["aproveitamento_pct"] == expected
 
 
 def test_scoring_rate_threshold(dataset):

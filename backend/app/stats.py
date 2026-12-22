@@ -22,8 +22,10 @@ from .parser import Dataset, MatchRow
 
 # Minimum games a player must have to appear in rate-based rankings.
 RATE_MIN_GAMES = 5
-# Attendance threshold (fraction of total sessions) for win-rate eligibility.
-WINRATE_ELIGIBILITY = 0.60
+# Attendance threshold (fraction of total sessions) for the aproveitamento
+# ranking. Lowered from 0.60 so regular-but-not-weekly players (e.g. someone
+# at ~40% attendance) still show up instead of being cut out entirely.
+WINRATE_ELIGIBILITY = 0.35
 # Window size for the "recent form" strip.
 FORM_WINDOW = 5
 # Synergy "lab": shrinkage strength (phantom .500 games pulling small samples
@@ -128,6 +130,11 @@ def _player_totals(ds: Dataset) -> list[dict]:
                 "win_pct": _pct(wins, decided),
                 "loss_pct": _pct(losses, decided),
                 "draw_pct": _pct(draws, decided),
+                # Football-style points rate: win=3, draw=1, loss=0, over the
+                # maximum possible points (games * 3).
+                "aproveitamento_pct": round(100 * (3 * wins + draws) / (3 * games), 1)
+                if games
+                else 0.0,
                 "goals_per_game": round(reg_goals / games, 2) if games else 0.0,
                 "ga_per_game": round((reg_goals + reg_assists) / games, 2) if games else 0.0,
             }
@@ -190,7 +197,9 @@ def winrate(ds: Dataset) -> dict:
     sessions = _sessions(ds)
     min_games = math.ceil(len(sessions) * WINRATE_ELIGIBILITY)
     eligible = [p for p in _player_totals(ds) if p["games"] >= min_games]
-    eligible.sort(key=lambda p: (p["win_pct"], p["wins"], -p["losses"]), reverse=True)
+    eligible.sort(
+        key=lambda p: (p["aproveitamento_pct"], p["wins"], -p["losses"]), reverse=True
+    )
     for i, p in enumerate(eligible, 1):
         p["rank"] = i
     return {
