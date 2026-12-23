@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "postbuild": "node scripts/postbuild-og.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test"
   },
