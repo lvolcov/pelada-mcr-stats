@@ -79,12 +79,20 @@ export default function Home() {
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 sm:text-base">
             {t("appTagline")}
           </p>
-          <Link
-            to="/leaderboard"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-pitch-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-pitch-400"
-          >
-            {t("home.explore")} →
-          </Link>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              to="/leaderboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-pitch-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-pitch-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-pitch-400"
+            >
+              {t("home.explore")} →
+            </Link>
+            <Link
+              to="/retrospectiva2026"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-pitch-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-pitch-400 dark:from-pitch-700 dark:to-slate-900"
+            >
+              🎬 {t("nav.retrospective")}
+            </Link>
+          </div>
         </div>
       </section>
 

@@ -56,6 +56,14 @@ function NavItems({ onNavigate }) {
   const { t } = useApp();
   return (
     <nav className="flex flex-col gap-1">
+      <Link
+        to="/retrospectiva2026"
+        onClick={onNavigate}
+        className="nav-link mb-2 border-b border-slate-200 bg-gradient-to-r from-pitch-500/15 to-transparent pb-3 font-bold text-pitch-700 dark:border-slate-800 dark:text-pitch-300"
+      >
+        <span className="w-5 text-center text-base">🎬</span>
+        {t("nav.retrospective")}
+      </Link>
       {NAV.map((item) => (
         <NavLink
           key={item.to}
